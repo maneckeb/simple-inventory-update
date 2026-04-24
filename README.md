@@ -75,6 +75,12 @@ You can view the inventory feed directly in your browser:
 http://localhost:3000/inventory
 ```
 
+You can also view Shopify products and their current inventory levels:
+
+```bash
+http://localhost:3000/shopify-products
+```
+
 ## Error logging
 
 The dev server logs runtime errors to `errors.log` in the project root.

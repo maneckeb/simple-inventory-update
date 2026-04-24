@@ -138,6 +138,69 @@ async function setInventoryLevel(locationId, inventoryItemId, available) {
   return response.json();
 }
 
+async function fetchShopifyGraphQL(query, variables = {}) {
+  const url = `${shopifyBase}/graphql.json`;
+  const response = await fetch(url, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Shopify-Access-Token': SHOPIFY_API_TOKEN,
+    },
+    body: JSON.stringify({ query, variables }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Shopify GraphQL request failed: ${response.status} ${response.statusText}`);
+  }
+
+  const payload = await response.json();
+  if (payload.errors?.length) {
+    throw new Error(`Shopify GraphQL errors: ${JSON.stringify(payload.errors)}`);
+  }
+  return payload.data;
+}
+
+async function fetchShopifyProductsWithInventory() {
+  if (!SHOPIFY_STORE || !SHOPIFY_API_TOKEN) {
+    throw new Error('Missing required environment variables: SHOPIFY_STORE, SHOPIFY_API_TOKEN');
+  }
+
+  const inventoryItems = [];
+  let cursor = null;
+  let hasNextPage = true;
+  const pageSize = 100;
+
+  while (hasNextPage) {
+    const query = `query productVariants($first: Int!, $after: String) {\n  productVariants(first: $first, after: $after) {\n    pageInfo { hasNextPage }\n    edges {\n      cursor\n      node {\n        id\n        sku\n        title\n        product { title }\n        inventoryItem {\n          id\n          inventoryLevels(first: 10) {\n            edges {\n              node {\n                available\n                location { id name }\n              }\n            }\n          }\n        }\n      }\n    }\n  }\n}`;
+
+    const data = await fetchShopifyGraphQL(query, { first: pageSize, after: cursor });
+    const edges = data.productVariants?.edges || [];
+
+    for (const edge of edges) {
+      const node = edge.node;
+      if (!node) continue;
+
+      const levels = (node.inventoryItem?.inventoryLevels?.edges || []).map((levelEdge) => ({
+        locationName: levelEdge?.node?.location?.name || 'Unknown location',
+        available: Number(levelEdge?.node?.available ?? 0),
+      }));
+
+      inventoryItems.push({
+        productTitle: String(node.product?.title ?? 'Unknown product'),
+        variantTitle: String(node.title ?? 'Unknown variant'),
+        sku: String(node.sku ?? ''),
+        inventoryItemId: String(node.inventoryItem?.id ?? ''),
+        inventoryLevels: levels,
+      });
+    }
+
+    hasNextPage = Boolean(data.productVariants?.pageInfo?.hasNextPage);
+    cursor = edges.length > 0 ? edges[edges.length - 1].cursor : null;
+  }
+
+  return inventoryItems;
+}
+
 export async function syncInventory() {
   if (!SHOPIFY_STORE || !SHOPIFY_API_TOKEN || !INVENTORY_URL) {
     throw new Error('Missing required environment variables: SHOPIFY_STORE, SHOPIFY_API_TOKEN, INVENTORY_URL');
@@ -167,7 +230,7 @@ export async function syncInventory() {
   console.log('Inventory sync complete.');
 }
 
-export { fetchInventoryFeed };
+export { fetchInventoryFeed, fetchShopifyProductsWithInventory };
 
 if (isCli) {
   syncInventory().catch((error) => {

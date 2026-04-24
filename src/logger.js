@@ -4,7 +4,7 @@ import { fileURLToPath } from 'url';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const errorLogPath = path.resolve(__dirname, '../errors.log');
+const errorLogPath = path.resolve( '../errors.log');
 
 function ensureLogFileDir() {
   return fs.mkdir(path.dirname(errorLogPath), { recursive: true });

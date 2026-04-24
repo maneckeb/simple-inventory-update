@@ -1,6 +1,6 @@
 import express from 'express';
 import dotenv from 'dotenv';
-import { syncInventory, fetchInventoryFeed } from './index.js';
+import { syncInventory, fetchInventoryFeed, fetchShopifyProductsWithInventory } from './index.js';
 import { logError, errorLogFile } from './logger.js';
 
 dotenv.config();
@@ -18,6 +18,7 @@ app.get('/', (req, res) => {
         <h1>Shopify Inventory Sync</h1>
         <ul>
           <li><a href="/inventory">View inventory feed</a></li>
+          <li><a href="/shopify-products">View Shopify products and inventory</a></li>
           <li><a href="/health">Health check</a></li>
           <li>Use <code>POST /sync</code> to trigger an inventory sync.</li>
         </ul>
@@ -72,6 +73,84 @@ app.get('/inventory', async (req, res) => {
     `);
   } catch (error) {
     res.status(500).send(`Error loading inventory: ${error.message || String(error)}`);
+  }
+});
+
+function escapeHtml(value) {
+  return String(value)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+app.get('/shopify-products', async (req, res) => {
+  try {
+    const products = await fetchShopifyProductsWithInventory();
+    const rows = products
+      .map((product) => {
+        if (product.inventoryLevels.length === 0) {
+          return `
+            <tr>
+              <td>${escapeHtml(product.productTitle)}</td>
+              <td>${escapeHtml(product.variantTitle)}</td>
+              <td>${escapeHtml(product.sku)}</td>
+              <td colspan="2">No inventory levels found</td>
+            </tr>
+          `;
+        }
+
+        return product.inventoryLevels
+          .map(
+            (level) => `
+              <tr>
+                <td>${escapeHtml(product.productTitle)}</td>
+                <td>${escapeHtml(product.variantTitle)}</td>
+                <td>${escapeHtml(product.sku)}</td>
+                <td>${escapeHtml(level.locationName)}</td>
+                <td>${Number(level.available)}</td>
+              </tr>
+            `
+          )
+          .join('');
+      })
+      .join('');
+
+    res.send(`
+      <html>
+        <head>
+          <title>Shopify Products Inventory</title>
+          <style>
+            body { font-family: Arial, sans-serif; padding: 20px; }
+            table { border-collapse: collapse; width: 100%; max-width: 1000px; }
+            th, td { border: 1px solid #ccc; padding: 8px 12px; text-align: left; }
+            th { background: #f4f4f4; }
+          </style>
+        </head>
+        <body>
+          <h1>Shopify Products and Inventory</h1>
+          <p>Source: ${escapeHtml(String(process.env.SHOPIFY_STORE))}</p>
+          <table>
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th>Variant</th>
+                <th>SKU</th>
+                <th>Location</th>
+                <th>Available</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rows}
+            </tbody>
+          </table>
+          <p><a href="/">Back to home</a></p>
+        </body>
+      </html>
+    `);
+  } catch (error) {
+    res.status(500).send(`Error loading Shopify products: ${escapeHtml(error.message || String(error))}`);
   }
 });
 
