@@ -22,7 +22,7 @@ The feed should be an array of objects containing at least `sku` and `quantity`:
 
 ## Configuration
 
-Set the following environment variables before running:
+Set the following environment variables before running. The app also auto-loads variables from a local `.env` file if present.
 
 - `SHOPIFY_STORE` - your store domain, e.g. `example.myshopify.com`
 - `SHOPIFY_API_TOKEN` - Shopify Admin API access token
@@ -68,6 +68,17 @@ The server also provides a health endpoint:
 ```bash
 curl http://localhost:3000/health
 ```
+
+You can view the inventory feed directly in your browser:
+
+```bash
+http://localhost:3000/inventory
+```
+
+## Error logging
+
+The dev server logs runtime errors to `errors.log` in the project root.
+If the app fails during `POST /sync` or encounters an unhandled server error, the stack trace is appended to that file.
 
 ## Notes
 

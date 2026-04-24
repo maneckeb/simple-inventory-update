@@ -1,5 +1,8 @@
 import process from 'process';
 import { fileURLToPath } from 'url';
+import dotenv from 'dotenv';
+
+dotenv.config();
 
 const SHOPIFY_API_VERSION = process.env.SHOPIFY_API_VERSION || '2024-10';
 const SHOPIFY_STORE = process.env.SHOPIFY_STORE;
@@ -163,6 +166,8 @@ export async function syncInventory() {
 
   console.log('Inventory sync complete.');
 }
+
+export { fetchInventoryFeed };
 
 if (isCli) {
   syncInventory().catch((error) => {
